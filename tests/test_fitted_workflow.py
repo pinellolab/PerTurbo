@@ -746,10 +746,8 @@ def test_relative_guide_sharing_roundtrip_preserves_guide_outputs(tmp_path) -> N
 def test_relative_bundle_without_guide_posteriors_loads_with_warning(tmp_path) -> None:
     """Bundles written before guide posteriors were saved must still load.
 
-    The July 2026 at-scale Gasperini bundle is one: relative strategy, no
-    guide_posteriors.npz. Its baselines and element effects drive the Figure 6
-    simulation, which supplies its own guide efficacies, so the load must not
-    fail on the accessor it cannot serve.
+    Simulations that supply their own guide efficiencies can still use the
+    saved baseline and element effects.
     """
     model = perturbo.PERTURBO(
         _make_registered_mdata(),

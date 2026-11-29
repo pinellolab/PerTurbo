@@ -47,14 +47,14 @@ perturbo --input docs/tutorials/inputs/gasperini.h5mu --out-dir runs/gasperini \
   --perturbation-element-varm-key guide_intended_target_pairs \
   --perturbation-element-names-uns-key intended_targets \
   --library-size-key total_umis --continuous-covariates total_umis percent_mito \
-  --cis-pairs examples/manuscript/gasperini-cis-candidates.parquet \
+  --cis-pairs examples/data/gasperini-cis-candidates.parquet \
   --batch-covariate prep_batch --crt-pool all-cells --guide-effect-strategy relative \
   --num-steps-control 500 --num-steps-betas 500 --step-size 0.01
 ```
 
 For a large fit, `--gene-chunk-size` can limit the number of response genes fitted together in stage two. See `perturbo --help` for supported modes and memory controls.
 
-Full-screen commands for the six experimental datasets, including the Gasperini baseline settings and K562 genome-wide blocking, are in [Manuscript examples](examples/manuscript/README.md).
+For the complete datasets, see the [Gasperini and Replogle example scripts](examples/README.md).
 
 ## Read the results
 

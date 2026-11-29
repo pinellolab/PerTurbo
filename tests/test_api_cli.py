@@ -1935,8 +1935,7 @@ def test_the_python_api_does_not_fit_guide_efficacy_by_default() -> None:
 def test_the_simulator_refuses_a_per_gene_efficacy_matrix() -> None:
     """The simulator weights guides before the gene axis exists, so it needs one
     value per guide. A relative fit's guide_efficacy is now (n_guides, n_genes);
-    silently averaging it would put the prior-dominated mean into the simulation,
-    which is what made Figure 6's efficacy pools flat."""
+    averaging it would use prior-dominated gene estimates in the simulation."""
     import perturbo.simulation.fitted as fitted
 
     class _Model:

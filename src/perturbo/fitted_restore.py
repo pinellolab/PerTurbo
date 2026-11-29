@@ -1,4 +1,4 @@
-"""Restore the manuscript-scope fitted MuData pilot. Streams native result table columns."""
+"""Restore a fitted MuData file. Streams native result table columns."""
 
 import argparse
 import json
@@ -235,7 +235,7 @@ def audit(path, reference):
             for i in range(0, len(orig), 128):
                 left, right = orig[i : i + 128], restored[i : i + 128]
                 if key == "z_values":
-                    # rc12 can divide on a GPU. The manuscript schema stores the
+                    # rc12 can divide on a GPU. The fitted file stores the
                     # two operands exactly and intentionally omits this derived field.
                     np.testing.assert_allclose(left, right, rtol=3 * np.finfo(orig.dtype).eps, atol=0, equal_nan=True)
                 else:

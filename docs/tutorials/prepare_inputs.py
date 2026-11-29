@@ -31,7 +31,7 @@ def gasperini(source, destination):
             raise ValueError("RNA and guide cell axes differ.")
         elements = pd.Index(grna.uns["intended_targets"])
         design = sparse.csr_matrix(grna.varm["guide_intended_target_pairs"])
-        pairs = pd.read_parquet(HERE.parents[1] / "examples/manuscript/gasperini-cis-candidates.parquet")
+        pairs = pd.read_parquet(HERE.parents[1] / "examples/data/gasperini-cis-candidates.parquet")
         pairs = pairs.loc[pairs.gene.isin(rna.var_names) & pairs.element.isin(elements)]
         candidates = pairs.groupby("element", observed=True).gene.nunique()
 

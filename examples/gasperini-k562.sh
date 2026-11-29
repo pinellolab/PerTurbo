@@ -24,7 +24,7 @@ exec perturbo \
   --num-steps-control 4000 \
   --num-steps-betas 1000 \
   --step-size 0.01 \
-  --cis-pairs "$example_dir/gasperini-cis-candidates.parquet" \
+  --cis-pairs "$example_dir/data/gasperini-cis-candidates.parquet" \
   --crt \
   --crt-pool all-cells \
   --crt-mechanism propensity \

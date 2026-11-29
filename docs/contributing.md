@@ -10,7 +10,7 @@ uv build
 ```
 
 Keep production code under `src/perturbo`. Benchmark runners, applications,
-exploratory notebooks, and manuscript analysis belong in the Cortado research repository.
+exploratory notebooks, and study-specific analyses belong in the Cortado research repository.
 The default test environment must not acquire Torch, Pyro, or scvi-tools; test
 the deprecated implementation only with `uv sync --extra legacy --group test`.
 

@@ -73,7 +73,7 @@ def write_draw(assays, elements, pairs, efficiencies, destination, *,
     offsets = np.asarray(pt["size_factors"], dtype="float32")[donors].reshape(-1, 1)
     obs["log_sf"] = offsets[:, 0]
     z = cov.iloc[donors].to_numpy(dtype="float32")
-    # Fitted Figure 2 guide-assignment slopes for UMI, mitochondrial fraction, and batch.
+    # Fitted Gasperini guide-assignment slopes for UMI, mitochondrial fraction, and batch.
     scores = z @ np.array([0.18814895, -0.03074144, -0.01101596])
     def expected_cells(intercept):
         p = expit(scores + intercept)
