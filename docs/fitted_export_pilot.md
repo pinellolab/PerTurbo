@@ -15,6 +15,8 @@ Explicit `--pairs-to-test` results travel in `_perturbo["requested_pairs"]` or i
 
 The relocated input must be the same file, including its original bytes. Rewriting or repacking the assay changes its checksum. For scripts expecting the rc12 sidecars, select `--output-format legacy`.
 
+For a column-by-column guide to the results and where each field lives in the compact bundle, see the [fitted MuData field reference](output_reference.md).
+
 ## Converting an existing rc12 bundle
 
 A fitted MuData file keeps the original assays, fit settings, effects, and test results together. The converter reads the directory bundle into memory, so the input and result tables must fit in RAM. The command below uses the named FDR columns and recorded primary test from a new fit.
