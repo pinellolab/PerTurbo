@@ -7,23 +7,14 @@
 
 **Robust, GPU-accelerated differential expression analysis for Perturb-seq.**
 
-PerTurbo estimates how perturbing a gene or regulatory element changes expression across the transcriptome. It combines **Bayesian effect size estimation** with **conditional randomization testing** to report a log fold change, its uncertainty and a p-value for each perturbation–gene pair.
+PerTurbo estimates how perturbing a gene or regulatory element changes expression across the transcriptome. It combines **Bayesian effect size estimation** with **robust differential expression testing** to report a log fold change, its uncertainty and a p-value for each perturbation–gene pair.
 
 PerTurbo fits a negative binomial model to raw RNA counts, accounting for sequencing depth, batch and other cell-level covariates. It supports **low-MOI screens** with one construct per cell and **high-MOI screens** with multiple guides per cell. In high-MOI screens, the model jointly estimates the effects of co-occurring perturbations and can account for differences in guide efficiency.
 
-JAX accelerates both model fitting and statistical testing on NVIDIA GPUs. The same workflow runs on CPU.
+JAX accelerates both model fitting and statistical testing on NVIDIA GPUs. The same workflow runs on CPU, although GPU is recommended for most workflows.
 
 [Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Statistical model](#statistical-model) · [Python API](docs/api.md) · [Tutorials](docs/tutorials/index.md)
 
-## Example: transcriptional response to HSPA5 knockdown
-
-In a [subset of the Replogle K562 CRISPRi screen](docs/tutorials/replogle.ipynb), PerTurbo identified **34 of 256 measured genes** as differentially expressed following HSPA5 knockdown. We applied a 10% false discovery rate threshold across all 25,600 construct–gene tests before selecting the HSPA5 results.
-
-![Five responses to HSPA5 knockdown. HSPA5 and YBX1 decrease, while SEC63, CALR and HSP90B1 increase.](docs/_static/hspa5-response.png)
-
-*The five genes with the smallest screen-wide q-values for this construct, ordered by estimated natural-log fold change (lnFC). Bars show ±1 posterior standard deviation. [Plot code](examples/plot_response.py)*
-
-Relative to non-targeting controls, **HSPA5** expression decreased by 52% and **YBX1** by 21%. The smaller YBX1 effect was more precisely estimated and had a lower q-value than the on-target knockdown.
 
 ## Quick start
 
