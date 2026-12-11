@@ -1,4 +1,9 @@
-# 🏎️ PerTurbo
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/perturbo-dark.svg">
+    <img src="docs/_static/perturbo.svg" alt="PerTurbo" width="360">
+  </picture>
+</h1>
 
 **Robust, GPU-accelerated differential expression analysis for Perturb-seq.**
 
