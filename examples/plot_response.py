@@ -1,6 +1,6 @@
 """Plot the five smallest screen-wide q-values for the tutorial HSPA5 construct.
 
-From the repository root, run the Replogle example in the README, then
+From the repository root, run the Replogle example in examples/README.md, then
 `python examples/plot_response.py`. This only reads the saved fit.
 """
 
