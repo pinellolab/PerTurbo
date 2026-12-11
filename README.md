@@ -1,63 +1,88 @@
-[![Tests][badge-tests]][link-tests]
+# PerTurbo
 
+PerTurbo estimates how CRISPR perturbations change gene expression in single cells. For each perturbed element and response gene, it reports an estimated natural-log fold change (lnFC) and a p-value. Screens with several guides per element can also estimate guide-specific efficiencies. The analysis runs on CPU or an NVIDIA GPU.
 
+## Start with your data
 
-# 🏎️ PerTurbo: Fast analysis of single-cell perturbation studies
+| What do you have? | Where to start |
+| --- | --- |
+| RNA counts and one assigned construct per cell | [Replogle low-MOI notebook](docs/tutorials/replogle.ipynb). Compare targeted cells with labeled non-targeting controls. |
+| RNA counts and multiple guide assignments per cell | [Gasperini high-MOI notebook](docs/tutorials/gasperini.ipynb). Map guides to elements, estimate their relative efficiencies, and test associations across all cells. |
+| RNA and guide sequencing reads | [CRISPR_Pipeline input and samplesheet guide](https://github.com/pinellolab/CRISPR_Pipeline/blob/8061b88d871b8fa2720c8484906de9b6d9cd7330/README.md). Start with preprocessing and guide assignment. The pipeline has its own configuration for downstream inference. |
 
-**PerTurbo** is a fast statistical package for analyzing perturbation phenotypes from single cell CRISPR screens.
+Each analysis notebook fits an observed screen of 100 elements or targeting constructs and 256 genes. Its companion notebook uses the saved baseline to simulate the effects of changing coverage and effect size. [Gasperini cis power](docs/tutorials/gasperini_power.ipynb) · [Replogle regulon power](docs/tutorials/replogle_power.ipynb) · [Tutorial inputs and setup](docs/tutorials/index.md)
 
-> [!Caution]
-> **Under Active Development**
-> 
-> The API and behavior of this package are not yet stable.  
-> Expect breaking changes between versions.
+The [Python API reference](docs/api.md) covers fitting from files or MuData, reloading a model and generating counts.
 
-<!-- [![Documentation][badge-docs]][link-docs] -->
+## Install
 
-[badge-tests]: https://img.shields.io/github/actions/workflow/status/pinellolab/perturbo/test.yaml?branch=main
-[link-tests]: https://github.com/pinellolab/perturbo/actions/workflows/test.yml
-<!-- [badge-docs]: https://img.shields.io/readthedocs/perturbo  -->
+From this checkout, install the code and verify the command:
 
-<!-- ## Getting started -->
+```bash
+python -m pip install .
+perturbo --help
+```
 
-<!-- Documentation suspended while private, check back soon :) -->
+Use Python 3.11 or 3.12. For NVIDIA CUDA 12 support, install `".[cuda]"` in place of `.`. Use the tutorials shipped with the same checkout as the installed package. [Container and contributor setup](docs/contributing.md)
 
-<!-- Please refer to the [documentation][link-docs]. In particular, the -->
+## Run a screen
 
-<!-- -   [API documentation][link-api]. -->
+Use raw RNA counts. When you subset genes, retain the library sizes calculated from the full expression matrix. The following commands use the two inputs shipped with this checkout.
 
-## Installation
+**One construct per cell.** In the Replogle example, `gene_transcript` identifies the perturbation and `non-targeting` identifies the control cells. `UMI_count` supplies the library size and `gem_group` identifies the batch.
 
-You need to have Python 3.10 or newer installed on your system. If you don't have
-Python installed, we recommend installing [Miniforge](https://github.com/conda-forge/miniforge).
+```bash
+perturbo --input docs/tutorials/inputs/replogle.h5ad --out-dir runs/replogle \
+  --perturbation-key gene_transcript --control-substring non-targeting \
+  --gene-name-key gene_name --library-size-key UMI_count --batch-covariate gem_group \
+  --crt-pool control-anchored --guide-effect-strategy shared \
+  --num-steps-control 500 --num-steps-betas 500 --step-size 0.01
+```
 
-Official PyPI and conda releases are still in the works, but in the meantime you can install the developer version with one of the following options:
+**Multiple guides per cell.** The Gasperini input stores binary assignments in the `guide` modality. Its guide-by-element matrix identifies guides aimed at the same element, and its ordered element names identify the matrix columns. The relative fit estimates an element effect and a guide multiplier for each response gene.
 
-1. **pip (easiest, recommended for end users)**
-The simplest way to install PerTurbo is using pip (ideally inside an isolated conda environment or virtualenv). Simply clone the git repo to your machine, enter the folder using your terminal, and then use `pip install -e .` to install the project and its dependencies.
+```bash
+perturbo --input docs/tutorials/inputs/gasperini.h5mu --out-dir runs/gasperini \
+  --modality-key gene --perturbation-modality-key guide \
+  --perturbation-element-varm-key guide_intended_target_pairs \
+  --perturbation-element-names-uns-key intended_targets \
+  --library-size-key total_umis --continuous-covariates total_umis percent_mito \
+  --cis-pairs examples/data/gasperini-cis-candidates.parquet \
+  --batch-covariate prep_batch --crt-pool all-cells --guide-effect-strategy relative \
+  --num-steps-control 500 --num-steps-betas 500 --step-size 0.01
+```
 
-2. **Hatch (slightly more complex, recommended for developers)**
-Hatch is a project/dependency managment tool which can create project-specific virtual environments, similar to Poetry or pip+virtualenv. First, install [Hatch](https://hatch.pypa.io/).  You may want to further configure where Hatch installs virtual environments, [see documentation](https://hatch.pypa.io/latest/config/hatch/#environments).
-Clone this git repo to your machine, enter the directory, and then run `hatch env create dev.`
-This will create a Hatch virtual environment in your configured directory with all the necessary project dependencies, plus Jupyter and some other development essentials for running the test notebooks in this repo.
+For a large fit, `--gene-chunk-size` can limit the number of response genes fitted together in stage two. See `perturbo --help` for supported modes and memory controls.
 
-## Release notes
+For the complete datasets, see the [Gasperini and Replogle example scripts](examples/README.md).
 
-See the [changelog][changelog].
+## Read the results
 
-## Contact
+```python
+import mudata
 
-For questions and help requests, you can reach out to the author [here](https://loganblaine.com).
-<!-- For questions and help requests, you can reach out in the [scverse discourse][scverse-discourse]. -->
-If you found a bug, please use the [issue tracker][issue-tracker].
+fit = mudata.read_h5mu("runs/gasperini/fitted.h5mu")
+effects = fit.uns["_perturbo"]["effects"]
+hits = effects.loc[effects["q_global"] < 0.1, ["element", "gene", "posterior_mean", "q_global"]]
+print(hits.sort_values("q_global").head())
+```
 
-## Citation
+A `posterior_mean` of −0.69 corresponds to roughly half the expression. In relative mode it is the parent element effect. The `efficiency` table reports the guide multiplier in `guide_relative_efficiency_mean`. Match the tables by **both element and response gene** to see the guides for a hit. Shared mode fixes the multiplier to one.
 
-> t.b.a
+With `--report-low-information`, the effects table also reports how many assigned cells expressed the gene (`observed_nonzero`) and how many the null model expected (`expected_nonzero`). For tested pairs, `low_information` is true when both counts fall below the threshold (5 by default). This annotation leaves the p-value and BH correction unchanged.
 
-[scverse-discourse]: https://discourse.scverse.org/
-[issue-tracker]: https://github.com/pinellolab/PerTurbo/issues
-[changelog]: https://perturbo.readthedocs.io/latest/changelog.html
-[link-docs]: https://perturbo.readthedocs.io
-[link-api]: https://perturbo.readthedocs.io/latest/api.html
-[link-pypi]: https://pypi.org/project/PerTurbo
+Choose the correction family that matches the question. All three use Benjamini–Hochberg on finite values of the same primary `p_value`.
+
+| Question | Column | Tests corrected together |
+| --- | --- | --- |
+| Which associations can I report across my screen? | `q_global` | All tested element–gene pairs |
+| Which genes respond to this specific perturbation? | `q_element` | Tested response genes for that element |
+| Which of my predefined local associations are detected? | `q_cis` | All tested pairs in the supplied cis list, pooled across elements |
+
+To request `q_cis`, supply the complete candidate set with `--cis-pairs cis.tsv` (`element` and `gene` columns, using the fitted IDs). Other rows have missing `q_cis`. The column is omitted when no candidate has a finite test. The metadata records the primary test and family sizes. Filtering a result table preserves its named q-values. In rc12 saddlepoint-only runs, use `crt_saddlepoint_q_value` for screen-wide correction.
+
+The default output is a self-contained `fitted.h5mu`. Use `--output-format bundle` for a compact directory linked to the original assays. See [loading a fit and relocating its input](docs/fitted_export_pilot.md).
+
+## License
+
+PerTurbo is licensed under [GPL-3.0-or-later](LICENSE). [NOTICE](NOTICE) records the retained MIT and NumPyro attributions. Tutorial datasets are credited to their original providers in the [tutorial guide](docs/tutorials/index.md).

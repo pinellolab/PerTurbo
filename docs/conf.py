@@ -5,6 +5,7 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
 # -- Path setup --------------------------------------------------------------
+import os
 import sys
 from datetime import datetime
 from importlib.metadata import metadata
@@ -36,9 +37,9 @@ needs_sphinx = "4.0"
 
 html_context = {
     "display_github": True,  # Integrate GitHub
-    "github_user": "logan-blaine",
+    "github_user": "pinellolab",
     "github_repo": project_name,
-    "github_version": "main",
+    "github_version": os.environ.get("READTHEDOCS_GIT_COMMIT_HASH", "v2-port"),
     "conf_py_path": "/docs/",
 }
 
@@ -93,9 +94,11 @@ source_suffix = {
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
-    "anndata": ("https://anndata.readthedocs.io/en/stable/", None),
+    "anndata": ("https://anndata.scverse.org/en/stable/", None),
     "scanpy": ("https://scanpy.readthedocs.io/en/stable/", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
+    "jax": ("https://docs.jax.dev/en/latest/", None),
+    "numpyro": ("https://num.pyro.ai/en/stable/", None),
 }
 
 # List of patterns, relative to source directory, that match files and
@@ -125,7 +128,9 @@ html_theme_options = {
 pygments_style = "default"
 
 nitpick_ignore = [
-    # If building the documentation fails because of a missing link that is outside your control,
-    # you can add an exception to this list.
-    #     ("py:class", "igraph.Graph"),
+    # Runtime annotations contain implementation paths absent from the public inventories.
+    ("py:class", "mudata._core.mudata.MuData"),
+    ("py:class", "pandas.core.frame.DataFrame"),
+    # Internal cache used by the gene-block runner; it has no public API page.
+    ("py:class", "perturbo.core._AnalysisDesignCache"),
 ]
