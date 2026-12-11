@@ -423,7 +423,7 @@ def test_fit_bundle_roundtrip_preserves_effects_and_sidecars(tmp_path) -> None:
     )
     model.train(steps=1, batch_size=2, accelerator="cpu")
 
-    bundle_dir = model.save(tmp_path / "bundle", overwrite=True)
+    bundle_dir = model.save(tmp_path / "bundle", overwrite=True, output_format="legacy")
     assert (bundle_dir / "mdata.h5mu").exists()
     assert (bundle_dir / "metadata.json").exists()
     assert (bundle_dir / "element_effects.parquet").exists()
@@ -725,7 +725,7 @@ def test_relative_guide_sharing_roundtrip_preserves_guide_outputs(tmp_path) -> N
     medians = model.posterior_medians()
     assert "guide_relative_efficiency" in medians
 
-    bundle_dir = model.save(tmp_path / "relative_bundle", overwrite=True)
+    bundle_dir = model.save(tmp_path / "relative_bundle", overwrite=True, output_format="legacy")
     assert not (bundle_dir / "guide_effects.parquet").exists()
     assert (bundle_dir / "guide_posteriors.npz").exists()
 
@@ -746,10 +746,8 @@ def test_relative_guide_sharing_roundtrip_preserves_guide_outputs(tmp_path) -> N
 def test_relative_bundle_without_guide_posteriors_loads_with_warning(tmp_path) -> None:
     """Bundles written before guide posteriors were saved must still load.
 
-    The July 2026 at-scale Gasperini bundle is one: relative strategy, no
-    guide_posteriors.npz. Its baselines and element effects drive the Figure 6
-    simulation, which supplies its own guide efficacies, so the load must not
-    fail on the accessor it cannot serve.
+    Simulations that supply their own guide efficiencies can still use the
+    saved baseline and element effects.
     """
     model = perturbo.PERTURBO(
         _make_registered_mdata(),
@@ -758,7 +756,7 @@ def test_relative_bundle_without_guide_posteriors_loads_with_warning(tmp_path) -
         guide_effect_strategy="relative",
     )
     model.train(steps=1, batch_size=2, accelerator="cpu")
-    bundle_dir = model.save(tmp_path / "legacy_bundle", overwrite=True)
+    bundle_dir = model.save(tmp_path / "legacy_bundle", overwrite=True, output_format="legacy")
     # A legacy bundle has neither the guide posteriors nor the derived efficacy sidecar.
     (bundle_dir / "guide_posteriors.npz").unlink()
     (bundle_dir / "guide_efficacy.npy").unlink(missing_ok=True)
@@ -954,3 +952,12 @@ def test_the_inert_v1_efficacy_flag_says_it_is_inert() -> None:
             guide_effect_strategy="shared",
             fit_guide_efficacy=True,
         )
+
+
+def test_unequal_training_history_lengths(tmp_path):
+    model = perturbo.PerTurboModel(_make_registered_mdata(), likelihood="negbin")
+    model.train(control_steps=2, beta_steps=3, batch_size=2, accelerator="cpu")
+    history = model.history["elbo_train"]
+    assert history.notna().sum().to_dict() == {"control_loss": 2, "beta_loss": 3}
+    restored = perturbo.PerTurboModel.load(model.save(tmp_path / "fit", output_format="legacy"), adata=model.adata)
+    pd.testing.assert_frame_equal(history, restored.history["elbo_train"])
