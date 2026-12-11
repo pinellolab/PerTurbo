@@ -7,27 +7,27 @@
 
 **Robust, GPU-accelerated differential expression analysis for Perturb-seq.**
 
-Did the knockdown work? Which other genes responded? PerTurbo estimates the effects of all your perturbations in one run, even when individual cells carry several guides.
+PerTurbo estimates how perturbing a gene or regulatory element changes expression across the transcriptome. It combines **Bayesian effect size estimation** with **conditional randomization testing** to report a log fold change, its uncertainty and a p-value for each perturbation–gene pair.
 
-[Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [How it works](#how-it-works) · [Python API](docs/api.md) · [Tutorials](docs/tutorials/index.md)
+PerTurbo fits a negative binomial model to raw RNA counts, accounting for sequencing depth, batch and other cell-level covariates. It supports **low-MOI screens** with one construct per cell and **high-MOI screens** with multiple guides per cell. In high-MOI screens, the model jointly estimates the effects of co-occurring perturbations and can account for differences in guide efficiency.
 
-In the [Replogle K562 tutorial](docs/tutorials/replogle.ipynb), knocking down **HSPA5** reduced its expression by **52%** while **CALR** expression rose **2.6-fold** relative to non-targeting controls. Both changes passed a 10% false discovery rate threshold across the tutorial's 25,600 tests.
+JAX accelerates both model fitting and statistical testing on NVIDIA GPUs. The same workflow runs on CPU.
+
+[Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Statistical model](#statistical-model) · [Python API](docs/api.md) · [Tutorials](docs/tutorials/index.md)
+
+## Example: transcriptional response to HSPA5 knockdown
+
+In a [subset of the Replogle K562 CRISPRi screen](docs/tutorials/replogle.ipynb), PerTurbo identified **34 of 256 measured genes** as differentially expressed following HSPA5 knockdown. We applied a 10% false discovery rate threshold across all 25,600 construct–gene tests before selecting the HSPA5 results.
 
 ![Five responses to HSPA5 knockdown. HSPA5 and YBX1 decrease, while SEC63, CALR and HSP90B1 increase.](docs/_static/hspa5-response.png)
 
-*Five smallest screen-wide q-values for HSPA5 knockdown. Points show estimated log fold changes and bars show ±1 posterior standard deviation. [Plot code](examples/plot_response.py)*
+*The five genes with the smallest screen-wide q-values for this construct, ordered by estimated natural-log fold change (lnFC). Bars show ±1 posterior standard deviation. [Plot code](examples/plot_response.py)*
 
-## Where does PerTurbo fit in my workflow?
-
-If you use Seurat or Scanpy, keep your usual QC, annotation and visualization workflow. PerTurbo takes over at the differential expression step, using **raw RNA counts and guide assignments**.
-
-- **One construct per cell?** Compare every perturbation with non-targeting controls, adjusting for library size, batch and other covariates.
-- **Several guides per cell?** A cell can belong to multiple perturbation groups. PerTurbo fits their effects jointly and can estimate how much individual guides contribute to a shared effect.
-- **Scaling up?** PerTurbo uses JAX to accelerate fitting and testing on NVIDIA GPUs. Fit genes in batches to limit memory use. Both analysis tutorials also run on CPU.
+Relative to non-targeting controls, **HSPA5** expression decreased by 52% and **YBX1** by 21%. The smaller YBX1 effect was more precisely estimated and had a lower q-value than the on-target knockdown.
 
 ## Quick start
 
-Start in a fresh Python 3.11–3.14 environment. The repository includes two small datasets ready to analyze.
+Install in a fresh Python 3.11–3.14 environment. Both tutorial datasets are included and run on a laptop CPU.
 
 ```bash
 git clone https://github.com/pinellolab/PerTurbo.git
@@ -37,7 +37,7 @@ python -m pip install .
 
 For NVIDIA CUDA 12, use `python -m pip install ".[cuda]"` instead. [Container setup](docs/contributing.md#containers-and-gpu-installations)
 
-### Run the K562 example
+### Reproduce the K562 analysis
 
 This subset has 100 targeting constructs with 64 cells each, 1,024 non-targeting cells and 256 measured genes.
 
@@ -50,9 +50,9 @@ perturbo --input docs/tutorials/inputs/replogle.h5ad --out-dir runs/replogle \
 
 Here `gene_transcript` identifies the construct in each cell. Labels containing `non-targeting` define the controls. The model uses the original library size (`UMI_count`) and batch (`gem_group`) for each cell.
 
-### Find the genes that respond to HSPA5 knockdown
+### Extract the HSPA5 response profile
 
-The command writes `runs/replogle/fitted.h5mu`. This is a **MuData** file, a container for AnnData objects and shared annotations. You can open it in Python and work directly with the `effects` DataFrame. Each row pairs a perturbation (`element`) with a measured gene (`gene`).
+The output is a **MuData** file that keeps the RNA AnnData object alongside the fitted parameters and results. The `effects` DataFrame contains one row per perturbation (`element`) and response gene (`gene`).
 
 ```python
 import mudata
@@ -69,32 +69,36 @@ hspa5["fold_change"] = np.exp(hspa5["posterior_mean"])
 print(hspa5.nsmallest(5, "q_global")[["gene", "fold_change", "q_global"]])
 ```
 
-`posterior_mean` is the estimated **natural-log fold change** (lnFC). For HSPA5, an lnFC of −0.724 gives a fold change of 0.48, or about 52% lower expression. The CALR response could be direct or indirect.
+Exponentiating `posterior_mean` converts lnFC to an expression ratio. For example, the estimated CALR response of +0.96 lnFC corresponds to a 2.6-fold increase. The association alone cannot distinguish a direct regulatory effect from an indirect response.
 
 To use the screen-wide results in R, export them with `hits.to_csv("hits.csv", index=False)`.
 
 ## Use your own data
 
-Put raw counts in the RNA matrix (`.X`). If you subset genes, keep each cell's original library size in `.obs`. Choose a tutorial by how guides are assigned.
+PerTurbo fits into a Scanpy or Seurat workflow after cell QC and guide assignment. Supply **raw UMI counts** in the RNA matrix (`.X`) and cell-level covariates in `.obs`. If you restrict the analysis to a gene panel, retain the full-library UMI totals for normalization.
 
 | Screen design | Input | Worked example |
 | --- | --- | --- |
 | One assigned construct per cell (low MOI) | AnnData (`.h5ad`) with a construct label in `.obs` and identifiable non-targeting controls | [Replogle gene knockdowns](docs/tutorials/replogle.ipynb) |
 | Several guides per cell (high MOI) | MuData (`.h5mu`) with RNA counts, a binary cell-by-guide matrix and a map from guides to targeted elements | [Gasperini enhancer screen](docs/tutorials/gasperini.ipynb) |
 
-The guide map groups guides by the **element** they target, such as a gene or enhancer.
+For large screens, `--gene-chunk-size` limits the number of response genes fitted together during effect estimation. The [full-screen scripts](examples/README.md) specify the covariates, control selection and fitting schedules for each dataset.
 
 **From Seurat**, export counts and cell metadata to AnnData, keeping construct labels aligned with cell barcodes. **From sequencing reads**, start with [CRISPR_Pipeline](https://github.com/pinellolab/CRISPR_Pipeline/blob/8061b88d871b8fa2720c8484906de9b6d9cd7330/README.md) for preprocessing and guide assignment.
 
-[Full-screen commands](examples/README.md) · [High-MOI example command](examples/README.md#try-the-small-enhancer-screen) · [Run from Python](docs/api.md)
+[High-MOI example command](examples/README.md#try-the-small-enhancer-screen) · [Run from Python](docs/api.md)
 
-## How it works
+## Statistical model
 
-**What expression do we expect at baseline?** A negative binomial model learns each gene's typical count and variability given library size and the covariates you supply. The Replogle tutorial fits this baseline on non-targeting controls. The Gasperini tutorial uses all cells because the screen lacks a guide-free control group.
+**Baseline expression.** PerTurbo estimates baseline expression and dispersion for each gene using a negative binomial model with a library-size offset and covariate effects. The low-MOI Replogle example fits the baseline on non-targeting controls. The high-MOI Gasperini example uses the full cell population, where cells typically carry many guides.
 
-**How large is the effect?** Bayesian regression estimates each perturbation’s shift from baseline and its uncertainty. By default, guides targeting one element share an effect. With `--guide-effect-strategy relative`, each guide gets a multiplier for each response gene. A multiplier of 0.8 means 80% of the element's estimated **log** fold change.
+**Perturbation effects.** PerTurbo uses variational inference to estimate posterior means and standard deviations for perturbation effects on the log scale. By default, guides targeting the same element share an effect. With `--guide-effect-strategy relative`, the model also estimates a guide-specific multiplier for each response gene. A multiplier of 0.8 scales an element effect of −1.0 lnFC to −0.8 lnFC for that guide.
 
-**How strong is the evidence?** A separate conditional randomization test asks how often an association this strong would arise by chance, accounting for how guide assignment varies across cells. PerTurbo applies Benjamini–Hochberg correction to the resulting p-values.
+**Association testing.** PerTurbo derives p-values from a separate conditional randomization test of the association between perturbation assignment and gene expression given the measured covariates. The implementation builds on [SCEPTRE](https://doi.org/10.1186/s13059-024-03254-2), [score resampling](https://arxiv.org/abs/2501.03530) and [spaCRT](https://arxiv.org/abs/2407.08911).
+
+### Multiple testing
+
+PerTurbo applies Benjamini–Hochberg correction to the same raw p-values over different sets of hypotheses. Choose the column that corresponds to the scope of your analysis.
 
 | Question | Adjusted p-value | Tests corrected together |
 | --- | --- | --- |
@@ -104,7 +108,7 @@ The guide map groups guides by the **element** they target, such as a gene or en
 
 Supply `--cis-pairs` with a table containing `element` and `gene` columns to request `q_cis`. Filtering by distance after a run leaves the original q-values unchanged.
 
-## What's in the saved fit?
+## Working with a saved fit
 
 Each assay has its own AnnData object in `screen.mod`. PerTurbo stores the fitted model as arrays of learned parameters and tables of estimates in `screen.uns["_perturbo"]` (called `pt` above).
 
@@ -126,7 +130,7 @@ model = PerTurboModel.load("runs/replogle/fitted.h5mu")
 
 [All output fields](docs/output_reference.md) · [Compact bundle and loading options](docs/fitted_export_pilot.md)
 
-## Would I have detected a smaller effect?
+## Power analysis
 
 A missing hit can reflect limited power. Add `--report-low-information` to flag pairs with few cells expressing the response gene in the perturbation group.
 
