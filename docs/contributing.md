@@ -71,5 +71,3 @@ high_moi_padding_handoff.md
 propensity_tail_diagnostics.md
 rc11_followup_validation.md
 ```
-
-CI also checks Python 3.15 with a fresh dependency resolution because the release lock predates Python 3.15 wheels.
