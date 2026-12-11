@@ -54,7 +54,7 @@ For an unpublished checkout, build the image locally with `docker build -t pertu
 
 ## Release validation
 
-Run the default suite on Python 3.11, 3.12 and 3.13 and the legacy suite separately with `uv run --locked --group test --extra legacy pytest tests/legacy`. Build the source archive and wheel, install the wheel into a fresh environment, and run the executable notebooks there. A clean base install should import PerTurbo without importing Torch or scvi-tools. The release wheel and source archive include the software license and retained notices.
+Run the default suite on Python 3.11 through 3.14 and the legacy suite separately with `uv run --locked --group test --extra legacy pytest tests/legacy`. Build the source archive and wheel, install the wheel into a fresh environment, and run the executable notebooks there. A clean base install should import PerTurbo without importing Torch or scvi-tools. The release wheel and source archive include the software license and retained notices.
 
 For a strict local documentation build, run `uv run --locked --extra docs sphinx-build -W --keep-going -b html docs docs/_build/html`.
 
@@ -71,3 +71,5 @@ high_moi_padding_handoff.md
 propensity_tail_diagnostics.md
 rc11_followup_validation.md
 ```
+
+CI also checks Python 3.15 with a fresh dependency resolution because the release lock predates Python 3.15 wheels.

@@ -23,7 +23,7 @@ python -m pip install .
 perturbo --help
 ```
 
-Use Python 3.11, 3.12 or 3.13. For NVIDIA CUDA 12 support, install `".[cuda]"` in place of `.`. Use the tutorials shipped with the same checkout as the installed package. [Container and contributor setup](docs/contributing.md)
+Use Python 3.11 through 3.14. For NVIDIA CUDA 12 support, install `".[cuda]"` in place of `.`. Use the tutorials shipped with the same checkout as the installed package. [Container and contributor setup](docs/contributing.md)
 
 ## Run a screen
 
