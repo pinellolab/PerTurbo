@@ -15,6 +15,10 @@ __pycache__/
 /dist/
 /*.egg-info/
 
+# Local results from the README and tutorials
+/runs/
+/docs/tutorials/runs/
+
 # Notebook checkpoints
 */.ipynb_checkpoints
 */*/.ipynb_checkpoints
