@@ -1,6 +1,17 @@
 # PerTurbo
 
-PerTurbo estimates how CRISPR perturbations change gene expression in single cells. For each perturbed element and response gene, it reports an estimated natural-log fold change (lnFC) and a p-value. Screens with several guides per element can also estimate guide-specific efficiencies. The analysis runs on CPU or an NVIDIA GPU.
+**Robust, GPU-accelerated differential expression analysis for Perturb-seq.**
+
+PerTurbo estimates how strongly each perturbation changes gene expression, from local enhancer effects to genome-wide transcriptional responses. It handles both low-MOI screens with one construct per cell and high-MOI screens where several perturbations share a cell.
+
+- **Account for technical variation.** Fit a negative binomial model to raw RNA counts with adjustments for sequencing depth, batch and other cell-level covariates.
+- **Separate element effects from guide efficiency.** Pool guides targeting the same element or estimate how strongly each guide contributes to the response.
+- **Scale to large screens.** Run on an NVIDIA GPU or CPU and fit genes in batches to limit memory use.
+- **Plan the next screen.** Reuse the fitted baseline to simulate how many cells you need to detect effects of a given size.
+
+One self-contained MuData file holds the input data, fitted model and results. For each tested element–gene pair, you get an estimated natural-log fold change (lnFC), a p-value and adjusted p-values for the screen, each element and, optionally, a predefined set of cis pairs.
+
+[Install](#install) · [Run a screen](#run-a-screen) · [Read the results](#read-the-results) · [Python API](docs/api.md)
 
 ## Start with your data
 
@@ -12,11 +23,9 @@ PerTurbo estimates how CRISPR perturbations change gene expression in single cel
 
 Each analysis notebook fits an observed screen of 100 elements or targeting constructs and 256 genes. Its companion notebook uses the saved baseline to simulate the effects of changing coverage and effect size. [Gasperini cis power](docs/tutorials/gasperini_power.ipynb) · [Replogle regulon power](docs/tutorials/replogle_power.ipynb) · [Tutorial inputs and setup](docs/tutorials/index.md)
 
-The [Python API reference](docs/api.md) covers fitting from files or MuData, reloading a model and generating counts.
-
 ## Install
 
-From this checkout, install the code and verify the command:
+From the repository root, install PerTurbo and check the command-line interface.
 
 ```bash
 python -m pip install .
