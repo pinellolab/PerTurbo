@@ -12,8 +12,7 @@ import numpy as np
 
 
 def main():
-    with mudata.set_options(pull_on_update=False):
-        screen = mudata.read_h5mu("runs/replogle/fitted.h5mu")
+    screen = mudata.read_h5mu("runs/replogle/fitted.h5mu")
     effects = screen.uns["_perturbo"]["effects"]
     construct = "3978_HSPA5_P1P2_ENSG00000044574"
     tested = effects.loc[effects.element.eq(construct)].dropna(subset=["q_global"])
@@ -44,4 +43,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if hasattr(mudata, "set_options"):  # MuData 0.3
+        mudata.set_options(pull_on_update=False)
     main()
